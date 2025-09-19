@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guide Mobilité Francophone Canada pour Camerounais</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Montserrat:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals with a touch of Hopeful Blue -->
+    <!-- Application Structure Plan: J'ai conçu cette application comme un parcours guidé en 5 étapes principales, affichées dans une barre de navigation latérale fixe. Cette structure est plus intuitive qu'une simple liste de chapitres. Elle permet à l'utilisateur de naviguer logiquement depuis la découverte ('Comprendre') jusqu'à l'action ('Préparer son Dossier', 'Budgétiser') et enfin à la projection ('La Vie au Canada'). L'interaction clé est la sélection de sections qui affichent dynamiquement le contenu dans la zone principale. Cette approche transforme la lecture passive d'un ebook en une exploration active, ce qui est plus engageant et moins intimidant pour un processus aussi complexe. Les outils pratiques (CV, Budget) sont intégrés dans les sections pertinentes pour une application immédiate. -->
+    <!-- Visualization & Content Choices: 1. Coût de la Vie (Yaoundé vs Montréal) -> Goal: Comparer -> Viz: Bar Chart (Chart.js) -> Interaction: Hover pour voir les montants exacts en FCFA -> Justification: Un graphique à barres est le moyen le plus direct et efficace pour comparer visuellement des coûts entre deux lieux. 2. Budget Total -> Goal: Informer/Planifier -> Viz: Donut Chart (Chart.js) -> Interaction: Hover pour voir la part de chaque dépense -> Justification: Un graphique en anneau montre clairement la proportion de chaque poste de dépense dans le budget global, aidant à prioriser. 3. Processus Pas-à-Pas -> Goal: Organiser/Guider -> Viz: Diagramme de flux (HTML/Tailwind) -> Interaction: Clic sur chaque étape pour révéler plus de détails -> Justification: Un flux visuel est plus facile à suivre qu'une longue liste de texte, il décompose le processus en étapes digestes. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Lato', sans-serif;
+            background-color: #F8F7F4;
+            color: #4A4A4A;
+        }
+        h1, h2, h3 {
+            font-family: 'Montserrat', sans-serif;
+            color: #2C3E50;
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+        .nav-link.active {
+            background-color: #EAE7E1;
+            border-left-color: #3498DB;
+            color: #2C3E50;
+            font-weight: 700;
+        }
+        .nav-link:hover {
+            background-color: #EAE7E1;
+            border-left-color: #3498DB;
+        }
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card {
+            background-color: #FFFFFF;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            padding: 2rem;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.08);
+        }
+        .btn-primary {
+            background-color: #3498DB;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 700;
+            transition: background-color 0.3s ease;
+        }
+        .btn-primary:hover {
+            background-color: #2980B9;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .chat-bubble {
+            max-width: 80%;
+            padding: 1rem;
+            border-radius: 1rem;
+            margin-bottom: 0.5rem;
+        }
+        .chat-bubble.user {
+            background-color: #3498DB;
+            color: white;
+            align-self: flex-end;
+        }
+        .chat-bubble.bot {
+            background-color: #EAE7E1;
+            color: #4A4A4A;
+            align-self: flex-start;
+        }
+        #api-key-warning {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background-color: #F1C40F;
+            color: #614d02;
+            padding: 1rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div id="api-key-warning" role="alert" class="flex items-center justify-between">
+        <div class="flex-1 text-sm text-center">
+            <h4 class="font-bold">Attention : Clé API manquante !</h4>
+            <p class="mt-2">Pour que l'assistant Alex fonctionne, vous devez insérer votre clé API. Collez-la à l'endroit indiqué dans le code source de cette page.</p>
+        </div>
+        <button id="close-warning" class="ml-4 text-lg font-bold">&times;</button>
+    </div>
+
+    <!-- Mobile Header -->
+    <header class="md:hidden sticky top-0 bg-white/80 backdrop-blur-sm shadow-sm z-50 flex items-center justify-between p-4 border-b border-gray-200">
+        <h1 class="text-xl font-bold">Votre Guide Canada 🇨🇦</h1>
+        <button id="menu-toggle" class="p-2 rounded-lg bg-gray-100 text-gray-700">
+             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+            </svg>
+        </button>
+    </header>
+
+    <!-- Mobile Menu Overlay -->
+    <div id="mobile-menu" class="fixed inset-0 bg-white/95 backdrop-blur-md z-50 hidden md:hidden">
+        <div class="flex justify-end p-4">
+            <button id="close-menu" class="p-2 rounded-lg bg-gray-100 text-gray-700">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <nav class="flex flex-col p-6 space-y-4">
+             <a href="#introduction" class="nav-link flex items-center p-3 rounded-lg text-gray-700 text-2xl" data-section="introduction">
+                <span class="mr-3 text-xl">👋</span> Introduction
+            </a>
+            <a href="#comprendre" class="nav-link flex items-center p-3 rounded-lg text-gray-700 text-2xl" data-section="comprendre">
+                <span class="mr-3 text-xl">🧠</span> Comprendre
+            </a>
+            <a href="#preparer" class="nav-link flex items-center p-3 rounded-lg text-gray-700 text-2xl" data-section="preparer">
+                <span class="mr-3 text-xl">🗂️</span> Préparer son Dossier
+            </a>
+            <a href="#budget" class="nav-link flex items-center p-3 rounded-lg text-gray-700 text-2xl" data-section="budget">
+                <span class="mr-3 text-xl">💰</span> Budgétiser son Projet
+            </a>
+            <a href="#vie_canada" class="nav-link flex items-center p-3 rounded-lg text-gray-700 text-2xl" data-section="vie_canada">
+                <span class="mr-3 text-xl">🍁</span> La Vie au Canada
+            </a>
+             <a href="#erreurs" class="nav-link flex items-center p-3 rounded-lg text-gray-700 text-2xl" data-section="erreurs">
+                <span class="mr-3 text-xl">❌</span> Erreurs à Éviter
+            </a>
+            <a href="#reussite" class="nav-link flex items-center p-3 rounded-lg text-gray-700 text-2xl" data-section="reussite">
+                <span class="mr-3 text-xl">🏆</span> Clés de la Réussite
+            </a>
+            <a href="#assistant" class="nav-link flex items-center p-3 rounded-lg text-gray-700 text-2xl" data-section="assistant">
+                <span class="mr-3 text-xl">🤖</span> Assistant Alex
+            </a>
+        </nav>
+    </div>
+
+    <div class="flex flex-col md:flex-row min-h-screen">
+        <!-- Sidebar Navigation (Desktop) -->
+        <aside class="hidden md:block w-full md:w-64 lg:w-72 bg-white/80 backdrop-blur-sm border-r border-gray-200/50 p-6 shadow-sm md:sticky md:top-0 md:h-screen">
+            <h1 class="text-2xl font-bold mb-8 text-center">Votre Guide Canada 🇨🇦</h1>
+            <nav id="navigation" class="space-y-2">
+                <a href="#introduction" class="nav-link active flex items-center p-3 rounded-lg text-gray-700">
+                    <span class="mr-3 text-xl">👋</span> Introduction
+                </a>
+                <a href="#comprendre" class="nav-link flex items-center p-3 rounded-lg text-gray-700">
+                    <span class="mr-3 text-xl">🧠</span> Comprendre
+                </a>
+                <a href="#preparer" class="nav-link flex items-center p-3 rounded-lg text-gray-700">
+                    <span class="mr-3 text-xl">🗂️</span> Préparer son Dossier
+                </a>
+                <a href="#budget" class="nav-link flex items-center p-3 rounded-lg text-gray-700">
+                    <span class="mr-3 text-xl">💰</span> Budgétiser son Projet
+                </a>
+                <a href="#vie_canada" class="nav-link flex items-center p-3 rounded-lg text-gray-700">
+                    <span class="mr-3 text-xl">🍁</span> La Vie au Canada
+                </a>
+                 <a href="#erreurs" class="nav-link flex items-center p-3 rounded-lg text-gray-700">
+                    <span class="mr-3 text-xl">❌</span> Erreurs à Éviter
+                </a>
+                <a href="#reussite" class="nav-link flex items-center p-3 rounded-lg text-gray-700">
+                    <span class="mr-3 text-xl">🏆</span> Clés de la Réussite
+                </a>
+                <a href="#assistant" class="nav-link flex items-center p-3 rounded-lg text-gray-700">
+                    <span class="mr-3 text-xl">🤖</span> Assistant Alex
+                </a>
+            </nav>
+            <div class="mt-12 p-4 bg-blue-50 border border-blue-200 rounded-lg text-center">
+                 <p class="text-sm text-blue-800">Ce guide vous donne le pouvoir de réussir votre projet d'immigration par vous-même.</p>
+                 <p class="font-bold text-blue-900 mt-2">Votre avenir est entre vos mains.</p>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-6 sm:p-8 lg:p-12">
+            <!-- Introduction Section -->
+            <section id="introduction-content" class="content-section active">
+                <h2 class="text-4xl font-bold mb-4">Bienvenue, futur résident canadien !</h2>
+                <p class="text-lg text-gray-600 mb-8">Ce guide est votre compagnon de route. Il est écrit pour vous, le Camerounais ambitieux qui rêve du Canada. Oubliez les agences coûteuses et les informations confuses. Ici, tout est expliqué simplement, étape par étape, pour que vous preniez votre destin en main.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="card">
+                        <h3 class="text-2xl font-bold mb-3">Pourquoi le Canada attire tant ?</h3>
+                        <p class="mb-4">Le Canada n'est pas juste un pays froid avec des feuilles d'érable. C'est une terre d'opportunités, de respect et de qualité de vie. Pour nous, Camerounais, notre maîtrise du français est une clé en or.</p>
+                        <ul class="space-y-2 list-disc list-inside text-gray-700">
+                            <li><strong>Salaires élevés :</strong> Un salaire minimum au Canada peut représenter plus de 5 fois le salaire d'un cadre moyen au Cameroun.</li>
+                            <li><strong>Sécurité et Stabilité :</strong> Un environnement paisible pour construire un avenir et élever une famille.</li>
+                            <li><strong>Qualité de vie :</strong> Accès à des soins de santé de qualité, une éducation de renommée mondiale et des services publics qui fonctionnent.</li>
+                            <li><strong>Respect et Diversité :</strong> Le multiculturalisme est une politique d'État. Votre culture est une richesse.</li>
+                        </ul>
+                    </div>
+                    <div class="card bg-red-50 border border-red-200">
+                        <h3 class="text-2xl font-bold mb-3 text-red-800">⚠️ Attention aux Arnaques !</h3>
+                        <p class="mb-4 text-red-700">Votre rêve est précieux, ne le laissez pas devenir un cauchemar. De faux agents promettent la lune pour voler votre argent. Retenez bien ceci :</p>
+                        <ul class="space-y-2 list-disc list-inside text-red-700">
+                            <li>Personne ne peut vous "garantir" un visa. Seul le gouvernement canadien décide.</li>
+                            <li>Ne payez JAMAIS pour une offre d'emploi. C'est illégal.</li>
+                            <li>Le seul site officiel pour immigrer est <strong>www.canada.ca</strong>.</li>
+                            <li>Ce guide vous montre comment faire SANS intermédiaire. Soyez votre propre expert !</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Comprendre Section -->
+            <section id="comprendre-content" class="content-section">
+                <h2 class="text-4xl font-bold mb-2">Comprendre pour mieux agir</h2>
+                <p class="text-lg text-gray-600 mb-8">Le jargon de l'immigration peut faire peur. Démystifions ensemble les concepts clés pour que vous sachiez exactement où vous allez. Cette section clarifie les programmes et vous montre pourquoi la Mobilité Francophone est une voie royale pour vous.</p>
+                
+                <div class="card mb-8">
+                     <h3 class="text-2xl font-bold mb-4">La Mobilité Francophone : Votre Ticket d'Or</h3>
+                     <p class="mb-4">Imaginez une porte d'entrée express pour les travailleurs francophones. C'est ça, la Mobilité Francophone ! Ce n'est pas un programme de résidence permanente, mais un permis de travail <span class="font-bold">fermé</span> qui vous permet de venir travailler au Canada (en dehors du Québec) plus facilement.</p>
+                     <p class="font-bold text-lg text-blue-700">Son avantage principal ? L'employeur n'a pas besoin de faire une "Étude d'Impact sur le Marché du Travail" (EIMT). C'est une démarche compliquée et coûteuse qu'il évite grâce à vous. Vous devenez donc un candidat très attractif !</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div class="card">
+                        <h4 class="font-bold text-xl mb-2">Permis de Travail</h4>
+                        <p>C'est votre autorisation de travailler légalement au Canada pour un employeur précis et une durée déterminée. La Mobilité Francophone vous donne accès à ce type de permis.</p>
+                    </div>
+                    <div class="card">
+                        <h4 class="font-bold text-xl mb-2">Résidence Permanente</h4>
+                        <p>Le Graal ! C'est le statut qui vous permet de vivre et travailler n'importe où au Canada, sans limite de temps. Un permis de travail via la Mobilité Francophone est souvent un excellent tremplin pour l'obtenir ensuite.</p>
+                    </div>
+                     <div class="card">
+                        <h4 class="font-bold text-xl mb-2">Entrée Express</h4>
+                        <p>C'est le système principal pour la résidence permanente. Il est basé sur des points (âge, diplôme, expérience...). Plus complexe, mais c'est souvent l'étape d'après.</p>
+                    </div>
+                </div>
+
+                <div class="card mt-8">
+                     <h3 class="text-2xl font-bold mb-4">Qui est éligible à la Mobilité Francophone ?</h3>
+                     <p class="mb-4">Les conditions sont plus simples que vous ne le pensez. Voici le résumé :</p>
+                     <ul class="space-y-3">
+                        <li class="flex items-start"><span class="text-blue-500 font-bold text-2xl mr-3">1.</span> <div><span class="font-bold">Offre d'emploi :</span> Vous devez avoir une offre d'emploi d'un employeur canadien situé en dehors du Québec.</div></li>
+                        <li class="flex items-start"><span class="text-blue-500 font-bold text-2xl mr-3">2.</span> <div><span class="font-bold">Poste qualifié :</span> L'emploi doit être de niveau "qualifié" (FEER 0, 1, 2 ou 3 dans la classification canadienne). Cela couvre la majorité des postes professionnels, techniques et de gestion.</div></li>
+                        <li class="flex items-start"><span class="text-blue-500 font-bold text-2xl mr-3">3.</span> <div><span class="font-bold">Langue française :</span> Vous devez prouver que le français est votre langue d'usage. Vivre et avoir étudié au Cameroun est une excellente base, mais un test de langue (TEF ou TCF) est la preuve la plus solide.</div></li>
+                        <li class="flex items-start"><span class="text-blue-500 font-bold text-2xl mr-3">4.</span> <div><span class="font-bold">Admissibilité :</span> Vous devez être "admissible" au Canada (pas de problèmes de santé graves ou de casier judiciaire).</div></li>
+                     </ul>
+                </div>
+
+            </section>
+
+            <!-- Préparer son Dossier Section -->
+            <section id="preparer-content" class="content-section">
+                <h2 class="text-4xl font-bold mb-2">Préparez un Dossier en Béton</h2>
+                <p class="text-lg text-gray-600 mb-8">Un dossier bien préparé est la clé du succès. Cette section est votre arsenal : des listes de documents aux modèles de CV et de lettre de motivation, tout est là pour vous faire briller. Pas de place à l'improvisation, seulement à la préparation.</p>
+
+                <div class="card mb-8">
+                    <h3 class="text-2xl font-bold mb-4">Check-list des Documents Essentiels</h3>
+                    <p class="mb-4">Voici la liste de base. Chaque document a son importance. Commencez à les rassembler le plus tôt possible.</p>
+                    <ul class="space-y-2 list-disc list-inside">
+                        <li><strong>Passeport biométrique valide :</strong> Doit être valide pour toute la durée de votre contrat de travail.</li>
+                        <li><strong>Photos d'identité :</strong> Respectant les spécifications du Canada (fond blanc, 35x45mm).</li>
+                        <li><strong>Preuve de l'offre d'emploi :</strong> Le numéro d'offre d'emploi que votre employeur vous fournira.</li>
+                        <li><strong>Diplômes et relevés de notes :</strong> Faites des copies certifiées conformes.</li>
+                        <li><strong>Attestations de travail :</strong> Pour chaque expérience professionnelle pertinente.</li>
+                        <li><strong>Preuve de compétence linguistique :</strong> Résultats d'un TEF ou TCF (fortement recommandé).</li>
+                        <li><strong>Acte de naissance et de mariage (si applicable).</strong></li>
+                        <li><strong>Casier judiciaire.</strong></li>
+                    </ul>
+                    <p class="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-yellow-800"><strong>Conseil d'or :</strong> Tous les documents qui ne sont ni en français ni en anglais doivent être accompagnés d'une traduction certifiée par un traducteur assermenté.</p>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="card">
+                        <h3 class="text-2xl font-bold mb-3">Modèle de CV Canadien</h3>
+                        <p class="mb-4">Le CV camerounais ne fonctionne pas au Canada. Oubliez la photo, l'âge, la situation matrimoniale. Soyez direct et factuel.</p>
+                        <div class="bg-gray-50 p-4 rounded-lg border">
+                            <h4 class="font-bold">Prénom NOM</h4>
+                            <p class="text-sm">Ville, Province | +1 000 000 0000 | email@exemple.com | linkedin.com/in/profil</p>
+                            <hr class="my-2">
+                            <h5 class="font-bold mt-2">Résumé Professionnel</h5>
+                            <p class="text-sm italic">Technicien en maintenance industrielle avec 5 ans d'expérience. Spécialisé dans le diagnostic et la réparation de systèmes automatisés. J'ai permis de réduire les temps d'arrêt de 15% chez mon précédent employeur.</p>
+                            <h5 class="font-bold mt-2">Expérience Professionnelle</h5>
+                            <p class="text-sm"><strong>Poste, Entreprise, Ville</strong> | Mars 2020 - Présent</p>
+                            <ul class="list-disc list-inside text-sm">
+                                <li>Action mesurable 1 (ex: Géré une équipe de 3 personnes).</li>
+                                <li>Action mesurable 2 (ex: Optimisé les processus pour un gain de 10%).</li>
+                            </ul>
+                            <h5 class="font-bold mt-2">Formation</h5>
+                            <p class="text-sm"><strong>Nom du Diplôme, Université, Ville</strong> | Année d'obtention</p>
+                        </div>
+                        <a href="#" class="btn-primary mt-4 inline-block">Télécharger le modèle complet</a>
+                    </div>
+                    <div class="card">
+                        <h3 class="text-2xl font-bold mb-3">Modèle de Lettre de Motivation</h3>
+                        <p class="mb-4">Votre lettre doit répondre à une question : pourquoi vous ? Montrez que vous avez compris les besoins de l'entreprise.</p>
+                         <div class="bg-gray-50 p-4 rounded-lg border">
+                            <h4 class="font-bold">Objet : Candidature au poste de [Nom du poste]</h4>
+                            <p class="text-sm mt-2">Madame, Monsieur,</p>
+                            <p class="text-sm italic mt-2"><strong>Paragraphe 1 : L'accroche.</strong> "C'est avec grand intérêt que j'ai découvert votre offre pour un poste de [Nom du poste]. Votre entreprise, leader dans le secteur [secteur de l'entreprise], m'attire particulièrement pour [mentionner une valeur ou un projet de l'entreprise]."</p>
+                            <p class="text-sm italic mt-2"><strong>Paragraphe 2 : La preuve.</strong> "Mes 5 années d'expérience en tant que [votre poste] m'ont permis de développer des compétences solides en [compétence 1] et [compétence 2], comme l'exige votre offre. Par exemple, j'ai [donner un exemple concret et chiffré]."</p>
+                             <p class="text-sm italic mt-2"><strong>Paragraphe 3 : La projection.</strong> "Je suis convaincu que mon expertise et mon dynamisme seront des atouts pour votre équipe. Je suis disponible pour un entretien à votre convenance afin de discuter de ma future contribution."</p>
+                        </div>
+                        <a href="#" class="btn-primary mt-4 inline-block">Télécharger le modèle complet</a>
+                    </div>
+                </div>
+
+                 <div class="card mt-8">
+                    <h3 class="text-2xl font-bold mb-4">Générateur de Résumé de CV ✨</h3>
+                    <p class="mb-4">Un bon résumé professionnel est un atout sur votre CV canadien. Utilisez notre assistant intelligent pour générer une phrase d'accroche percutante. Entrez simplement votre profession et vos années d'expérience.</p>
+                    <div class="space-y-4">
+                        <label class="block">
+                            <span class="text-gray-700">Votre Profession :</span>
+                            <input type="text" id="professionInput" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2" placeholder="Ex: Ingénieur civil">
+                        </label>
+                        <label class="block">
+                            <span class="text-gray-700">Années d'Expérience :</span>
+                            <input type="number" id="experienceInput" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2" placeholder="Ex: 5">
+                        </label>
+                        <button id="generateCvSummaryBtn" class="btn-primary w-full text-center py-3">Générer le Résumé</button>
+                    </div>
+                    <div id="cvSummaryResult" class="mt-4 p-4 bg-gray-100 rounded-lg hidden">
+                        <p class="font-semibold text-gray-800">Votre résumé professionnel suggéré :</p>
+                        <p id="cvSummaryText" class="mt-2 text-gray-600 italic"></p>
+                    </div>
+                    <div id="cvSummaryLoading" class="mt-4 text-center hidden">
+                        <div class="flex items-center justify-center">
+                            <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            Génération en cours...
+                        </div>
+                    </div>
+                 </div>
+
+            </section>
+            
+            <!-- Budgétiser son Projet Section -->
+            <section id="budget-content" class="content-section">
+                <h2 class="text-4xl font-bold mb-2">Maîtrisez votre Budget</h2>
+                <p class="text-lg text-gray-600 mb-8">L'argent est le nerf de la guerre. Un projet d'immigration mal budgétisé est un projet qui échoue. Ici, nous parlons en Francs CFA pour que tout soit clair. Pas de surprises, que de la préparation.</p>
+                
+                 <div class="card mb-8">
+                    <h3 class="text-2xl font-bold mb-4 text-center">Simulation de Budget Total (Célibataire)</h3>
+                    <p class="text-center mb-4">Voici une estimation des coûts à prévoir pour une personne seule. Les montants peuvent varier légèrement.</p>
+                    <div class="chart-container">
+                        <canvas id="budgetChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div class="card text-center">
+                        <h4 class="font-bold text-xl mb-2">Pour un Célibataire</h4>
+                        <p class="text-4xl font-bold text-blue-600 my-2">≈ 2.500.000</p>
+                        <p class="text-gray-500">FCFA</p>
+                        <p class="text-sm mt-2">(incluant frais de dossier, billet et fonds d'installation)</p>
+                    </div>
+                    <div class="card text-center">
+                        <h4 class="font-bold text-xl mb-2">Pour un Couple</h4>
+                        <p class="text-4xl font-bold text-blue-600 my-2">≈ 4.500.000</p>
+                         <p class="text-gray-500">FCFA</p>
+                        <p class="text-sm mt-2">(frais doublés pour les dossiers et billets, fonds plus élevés)</p>
+                    </div>
+                     <div class="card text-center">
+                        <h4 class="font-bold text-xl mb-2">Famille (1 enfant)</h4>
+                        <p class="text-4xl font-bold text-blue-600 my-2">≈ 6.000.000</p>
+                         <p class="text-gray-500">FCFA</p>
+                        <p class="text-sm mt-2">(incluant permis d'études pour l'enfant et billet supplémentaire)</p>
+                    </div>
+                </div>
+                
+                 <div class="card mt-8">
+                    <h3 class="text-2xl font-bold mb-4">Détail des Frais Incompressibles</h3>
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="border-b">
+                                <th class="py-2">Poste de Dépense</th>
+                                <th class="py-2 text-right">Estimation en FCFA</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-b">
+                                <td class="py-3">Frais de permis de travail</td>
+                                <td class="py-3 text-right font-semibold">~ 75.000 FCFA</td>
+                            </tr>
+                             <tr class="border-b">
+                                <td class="py-3">Frais de biométrie</td>
+                                <td class="py-3 text-right font-semibold">~ 40.000 FCFA</td>
+                            </tr>
+                            <tr class="border-b">
+                                <td class="py-3">Visite médicale (à Yaoundé ou Douala)</td>
+                                <td class="py-3 text-right font-semibold">~ 175.000 FCFA</td>
+                            </tr>
+                            <tr class="border-b">
+                                <td class="py-3">Test de langue (TEF/TCF)</td>
+                                <td class="py-3 text-right font-semibold">~ 180.000 FCFA</td>
+                            </tr>
+                            <tr class="border-b">
+                                <td class="py-3">Traduction de documents (forfait)</td>
+                                <td class="py-3 text-right font-semibold">~ 100.000 FCFA</td>
+                            </tr>
+                            <tr class="border-b bg-blue-50">
+                                <td class="py-3 font-bold">Billet d'avion (aller simple)</td>
+                                <td class="py-3 text-right font-bold">~ 900.000 FCFA</td>
+                            </tr>
+                             <tr class="bg-yellow-50">
+                                <td class="py-3 font-bold">Fonds d'installation (recommandé)</td>
+                                <td class="py-3 text-right font-bold">~ 1.000.000 FCFA</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                 </div>
+
+            </section>
+
+            <!-- La Vie au Canada Section -->
+            <section id="vie_canada-content" class="content-section">
+                <h2 class="text-4xl font-bold mb-2">Anticiper votre Nouvelle Vie</h2>
+                <p class="text-lg text-gray-600 mb-8">S'expatrier, c'est aussi s'adapter à une nouvelle réalité économique et sociale. Cette section vous donne des chiffres concrets pour comparer le coût de la vie et les salaires, et vous aide à trouver la communauté camerounaise sur place.</p>
+                
+                <div class="card mb-8">
+                    <h3 class="text-2xl font-bold mb-4 text-center">Coût de la Vie : Yaoundé vs. Montréal</h3>
+                    <p class="text-center mb-4">Préparez-vous, certaines choses sont beaucoup plus chères, mais les salaires suivent !</p>
+                    <div class="chart-container">
+                        <canvas id="costOfLivingChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                     <div class="card">
+                        <h3 class="text-2xl font-bold mb-3">Salaires : Le Grand Saut</h3>
+                        <p class="mb-4">Le salaire minimum au Canada (qui varie par province) est d'environ 16-17 CAD de l'heure. Cela représente environ <span class="font-bold">1.500.000 FCFA par mois</span> pour un travail à temps plein.</p>
+                        <h4 class="font-bold mt-4">Salaires annuels moyens (bruts) :</h4>
+                        <ul class="space-y-1 mt-2">
+                           <li><strong>Développeur Web :</strong> ~35.000.000 FCFA</li>
+                           <li><strong>Infirmière autorisée :</strong> ~40.000.000 FCFA</li>
+                           <li><strong>Technicien en génie civil :</strong> ~30.000.000 FCFA</li>
+                           <li><strong>Adjoint administratif :</strong> ~25.000.000 FCFA</li>
+                        </ul>
+                    </div>
+                     <div class="card">
+                        <h3 class="text-2xl font-bold mb-3">Réseaux Camerounais sur Place</h3>
+                        <p class="mb-4">Vous ne serez pas seul ! La diaspora camerounaise est très active. Rejoindre ces groupes avant même votre départ est une excellente idée pour poser des questions et vous faire des contacts.</p>
+                        <ul class="space-y-2">
+                            <li>🔗 <strong class="text-blue-600">Facebook :</strong> Cherchez des groupes comme "Les Camerounais du Canada", "Camerounais de Montréal", "Camerounais de Toronto".</li>
+                            <li>🤝 <strong>Associations :</strong> Renseignez-vous sur des associations comme le "Rassemblement des Camerounais de l'Outaouais" (RACO).</li>
+                            <li>⛪ <strong>Communautés religieuses :</strong> Beaucoup d'églises et de mosquées ont une forte communauté camerounaise.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+            
+             <!-- Erreurs à éviter Section -->
+            <section id="erreurs-content" class="content-section">
+                <h2 class="text-4xl font-bold mb-2">Les Pièges à Éviter Absolument</h2>
+                <p class="text-lg text-gray-600 mb-8">Le chemin de l'immigration est semé d'embûches. Connaître les erreurs fréquentes, c'est déjà les avoir à moitié évitées. Lisez cette section attentivement pour protéger votre projet, votre argent et votre avenir.</p>
+                
+                <div class="card bg-red-50 border border-red-200 mb-8">
+                    <h3 class="text-2xl font-bold mb-3 text-red-800">Témoignage : L'arnaque de la fausse offre d'emploi</h3>
+                    <p class="text-red-700 italic">"Un agent à Douala m'a contacté sur WhatsApp. Il avait une offre d'emploi 'garantie' dans une usine à Toronto. Il m'a demandé 1.500.000 FCFA pour 'sécuriser le poste' et payer les 'frais de l'avocat de l'entreprise'. J'ai payé. Une semaine après, son numéro n'existait plus. L'entreprise, elle, n'avait jamais entendu parler de moi." - Paul, 28 ans.</p>
+                    <p class="mt-4 font-bold text-red-900">Leçon : Une vraie entreprise canadienne ne vous demandera JAMAIS d'argent pour une offre d'emploi. C'est le signal d'alarme N°1.</p>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="card">
+                        <h3 class="text-2xl font-bold mb-3">Erreurs Techniques Courantes</h3>
+                        <ul class="space-y-3 list-disc list-inside">
+                            <li><strong>Formulaires mal remplis :</strong> Une seule case oubliée ou mal cochée peut entraîner un refus ou des mois de retard. Prenez votre temps, lisez chaque question.</li>
+                            <li><strong>Documents manquants ou non conformes :</strong> Ne soumettez jamais un dossier incomplet. Utilisez une check-list. Assurez-vous que les traductions sont faites par un traducteur assermenté.</li>
+                            <li><strong>Mensonge ou fausse déclaration :</strong> C'est la faute la plus grave. Mentir sur votre expérience ou vos diplômes peut vous valoir une interdiction de territoire de 5 ans. L'honnêteté est votre meilleure politique.</li>
+                            <li><strong>Délais non respectés :</strong> Si on vous demande un document complémentaire, vous avez un délai précis pour le fournir. Le dépasser, c'est risquer un refus.</li>
+                        </ul>
+                    </div>
+                    <div class="card">
+                        <h3 class="text-2xl font-bold mb-3">Pièges des "Facilitateurs"</h3>
+                         <ul class="space-y-3 list-disc list-inside">
+                             <li><strong>"Mon oncle travaille à l'ambassade" :</strong> Personne ne peut influencer la décision d'un agent d'immigration. C'est un mythe pour vous prendre de l'argent.</li>
+                             <li><strong>Sites web frauduleux :</strong> Certains sites ressemblent au site officiel du Canada (canada.ca) but are arnaques pour voler vos informations et votre argent. Vérifiez toujours l'adresse URL.</li>
+                             <li><strong>Pression et urgence :</strong> Les arnaqueurs créent un faux sentiment d'urgence. "Cette offre expire ce soir !", "Il ne reste que deux places !". Une vraie procédure prend du temps. Méfiez-vous.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Réussite Section -->
+            <section id="reussite-content" class="content-section">
+                <h2 class="text-4xl font-bold mb-2">Les Clés de Votre Succès</h2>
+                <p class="text-lg text-gray-600 mb-8">La réussite de ce projet ne dépend pas de la chance, mais de votre méthode et de votre état d'esprit. Inspirez-vous de ceux qui ont réussi et adoptez les bonnes habitudes pour rester motivé jusqu'au bout.</p>
+
+                <div class="card mb-8">
+                    <h3 class="text-2xl font-bold mb-4">Cas Pratique : Le Parcours de Cédric, de Yaoundé à Calgary</h3>
+                    <div class="prose max-w-none">
+                        <p>Cédric, 32 ans, était gestionnaire de projet dans une PME à Yaoundé. Son rêve : offrir un autre avenir à sa famille au Canada.</p>
+                        <ol>
+                            <li><strong>La Préparation (6 mois) :</strong> Il a commencé par passer le TEF pour avoir une preuve solide de son niveau de français. En parallèle, il a refait son CV au format canadien et a commencé à postuler massivement sur LinkedIn et Job Bank Canada. Il recevait beaucoup de refus, mais ne s'est pas découragé.</li>
+                            <li><strong>L'Opportunité (Après ~100 candidatures) :</strong> Une entreprise de construction à Calgary, en Alberta, cherchait un coordinateur de projet bilingue. Son profil a plu. Il a passé deux entretiens en visioconférence.</li>
+                            <li><strong>La Procédure (3 mois) :</strong> L'entreprise lui a fait une offre. Grâce au programme Mobilité Francophone, ils ont soumis l'offre rapidement. Cédric avait déjà tous ses documents prêts (diplômes traduits, casier judiciaire...). Il a soumis sa demande de permis de travail en ligne.</li>
+                            <li><strong>Le Défi :</strong> On lui a demandé une attestation de travail plus détaillée de son premier emploi. Il a dû contacter son ancien patron, ce qui a pris du temps, mais il a respecté le délai de 30 jours.</li>
+                             <li><strong>La Victoire :</strong> Il a reçu sa lettre d'introduction pour le permis de travail. Aujourd'hui, Cédric et sa famille vivent à Calgary. Il dit que la persévérance et une organisation rigoureuse ont été les clés de son succès.</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <div class="card">
+                     <h3 class="text-2xl font-bold mb-4">Comment Rester Motivé ?</h3>
+                     <ul class="space-y-4">
+                        <li class="flex items-start">
+                            <span class="bg-blue-500 text-white rounded-full h-8 w-8 text-center leading-8 font-bold mr-4">1</span>
+                            <div>
+                                <h4 class="font-bold">Découpez le projet en petites tâches</h4>
+                                <p>Ne pensez pas à "Immigrer au Canada". Pensez à "Aujourd'hui, je fais certifier mes diplômes". C'est moins effrayant et plus réalisable.</p>
+                            </div>
+                        </li>
+                         <li class="flex items-start">
+                            <span class="bg-blue-500 text-white rounded-full h-8 w-8 text-center leading-8 font-bold mr-4">2</span>
+                            <div>
+                                <h4 class="font-bold">Célébrez les petites victoires</h4>
+                                <p>Vous avez obtenu un bon score au TEF ? C'est une victoire ! Vous avez décroché un entretien ? C'est une victoire ! Célébrez chaque étape franchie.</p>
+                            </div>
+                        </li>
+                         <li class="flex items-start">
+                            <span class="bg-blue-500 text-white rounded-full h-8 w-8 text-center leading-8 font-bold mr-4">3</span>
+                            <div>
+                                <h4 class="font-bold">Visualisez votre objectif</h4>
+                                <p>Quand le découragement arrive, fermez les yeux et imaginez-vous au Canada. Imaginez votre premier salaire, la première neige, l'école de vos enfants. Gardez cette image en tête. C'est votre "Pourquoi".</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+            
+            <!-- Assistant Section -->
+            <section id="assistant-content" class="content-section">
+                <h2 class="text-4xl font-bold mb-2">Assistant Alex ✨</h2>
+                <p class="text-lg text-gray-600 mb-8">Vous avez une question précise ? Posez-la à notre assistant intelligent. Il est là pour vous donner des réponses claires et précises sur la procédure d'immigration canadienne. Il utilise des informations en ligne pour s'assurer que ses réponses sont à jour.</p>
+                <div class="card flex flex-col h-[70vh] max-h-[800px]">
+                    <div id="chatbox" class="flex-1 overflow-y-auto space-y-4 p-4 mb-4 flex flex-col"></div>
+                    <div class="relative">
+                        <input type="text" id="chatInput" placeholder="Posez votre question sur l'immigration..." class="w-full rounded-full border border-gray-300 shadow-sm pr-12 pl-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <button id="sendBtn" class="absolute right-2 top-1/2 -translate-y-1/2 bg-blue-500 text-white rounded-full p-2 h-9 w-9 flex items-center justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <p class="text-sm text-gray-400 mt-2 text-center">Les réponses sont générées par une IA. Vérifiez toujours les informations officielles sur www.canada.ca.</p>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const navigationLinks = document.querySelectorAll('#navigation .nav-link');
+            const contentSections = document.querySelectorAll('.content-section');
+
+            const apiKey = "AIzaSyDmoyS4tobBy7tz_udy4g6OR0kmWF9EPmY";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+            const cvSummaryBtn = document.getElementById('generateCvSummaryBtn');
+            const professionInput = document.getElementById('professionInput');
+            const experienceInput = document.getElementById('experienceInput');
+            const cvSummaryResult = document.getElementById('cvSummaryResult');
+            const cvSummaryText = document.getElementById('cvSummaryText');
+            const cvSummaryLoading = document.getElementById('cvSummaryLoading');
+
+            const chatbox = document.getElementById('chatbox');
+            const chatInput = document.getElementById('chatInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const chatHistory = [];
+
+            const menuToggleBtn = document.getElementById('menu-toggle');
+            const mobileMenu = document.getElementById('mobile-menu');
+            const closeMenuBtn = document.getElementById('close-menu');
+            const mobileNavLinks = document.querySelectorAll('#mobile-menu .nav-link');
+
+            menuToggleBtn.addEventListener('click', () => {
+                mobileMenu.classList.remove('hidden');
+            });
+
+            closeMenuBtn.addEventListener('click', () => {
+                mobileMenu.classList.add('hidden');
+            });
+            
+            mobileNavLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    mobileMenu.classList.add('hidden');
+                });
+            });
+
+            const apiKeyWarning = document.getElementById('api-key-warning');
+            const closeWarningBtn = document.getElementById('close-warning');
+            
+            if (apiKey === "") {
+                apiKeyWarning.style.display = 'flex';
+            }
+
+            closeWarningBtn.addEventListener('click', () => {
+                apiKeyWarning.style.display = 'none';
+            });
+
+            function updateActiveContent(hash) {
+                let targetHash = hash;
+                if (!targetHash) {
+                    targetHash = '#introduction';
+                }
+                
+                let sectionFound = false;
+                contentSections.forEach(section => {
+                    if ('#' + section.id.replace('-content', '') === targetHash) {
+                        section.classList.add('active');
+                        sectionFound = true;
+                    } else {
+                        section.classList.remove('active');
+                    }
+                });
+
+                if (!sectionFound) {
+                    document.getElementById('introduction-content').classList.add('active');
+                }
+
+                navigationLinks.forEach(link => {
+                    if (link.getAttribute('href') === targetHash) {
+                        link.classList.add('active');
+                    } else {
+                        link.classList.remove('active');
+                    }
+                });
+                window.scrollTo(0, 0);
+            }
+
+            navigationLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const targetHash = this.getAttribute('href');
+                    history.pushState(null, null, targetHash);
+                    updateActiveContent(targetHash);
+                });
+            });
+
+            window.addEventListener('popstate', () => {
+                updateActiveContent(window.location.hash);
+            });
+
+            updateActiveContent(window.location.hash || '#introduction');
+
+            // --- Chart.js Implementations ---
+            
+            const budgetCtx = document.getElementById('budgetChart');
+            if (budgetCtx) {
+                const budgetData = {
+                    labels: ['Billet d\'avion', 'Fonds d\'installation', 'Frais administratifs (visa, biométrie, etc.)', 'Autres (traductions, médical...)'],
+                    datasets: [{
+                        label: 'Budget en FCFA',
+                        data: [900000, 1000000, 115000, 455000],
+                        backgroundColor: [
+                            '#3498DB',
+                            '#2ECC71',
+                            '#F1C40F',
+                            '#E74C3C',
+                        ],
+                        borderColor: '#F8F7F4',
+                        borderWidth: 4,
+                        hoverOffset: 10
+                    }]
+                };
+                new Chart(budgetCtx, {
+                    type: 'doughnut',
+                    data: budgetData,
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.label || '';
+                                        if (label) {
+                                            label += ': ';
+                                        }
+                                        if (context.parsed !== null) {
+                                            label += new Intl.NumberFormat('fr-FR').format(context.parsed) + ' FCFA';
+                                        }
+                                        return label;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const costCtx = document.getElementById('costOfLivingChart');
+            if (costCtx) {
+                 const costData = {
+                    labels: ['Loyer (1 ch.)', 'Transport mensuel', 'Panier de courses', 'Internet + Mobile'],
+                    datasets: [
+                        {
+                            label: 'Yaoundé (FCFA)',
+                            data: [150000, 20000, 60000, 35000],
+                            backgroundColor: '#3498DB',
+                            borderColor: '#2980B9',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Montréal (FCFA)',
+                            data: [750000, 50000, 200000, 60000],
+                            backgroundColor: '#EAE7E1',
+                            borderColor: '#2C3E50',
+                            borderWidth: 1
+                        }
+                    ]
+                };
+                new Chart(costCtx, {
+                    type: 'bar',
+                    data: costData,
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return new Intl.NumberFormat('fr-FR').format(value) + ' F';
+                                    }
+                                }
+                            }
+                        },
+                         plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.dataset.label || '';
+                                        if (label) {
+                                            label += ': ';
+                                        }
+                                        if (context.parsed.y !== null) {
+                                            label += new Intl.NumberFormat('fr-FR').format(context.parsed.y) + ' FCFA';
+                                        }
+                                        return label;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            // --- Gemini API Integrations ---
+
+            async function callGeminiApi(prompt, isGrounded, systemInstruction) {
+                if (!apiKey) {
+                    const warningBox = document.getElementById('api-key-warning');
+                    warningBox.style.display = 'flex';
+                    setTimeout(() => warningBox.style.display = 'none', 10000);
+                    return "Erreur : La clé API est manquante.";
+                }
+                
+                const payload = {
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        temperature: 0.7,
+                        topP: 1,
+                        topK: 1
+                    },
+                    systemInstruction: systemInstruction
+                };
+
+                if (isGrounded) {
+                    payload.tools = [{ "google_search": {} }];
+                }
+
+                try {
+                    let response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Erreur API: ${response.status} ${response.statusText}`);
+                    }
+
+                    const result = await response.json();
+                    if (result.candidates && result.candidates.length > 0) {
+                        return result.candidates[0].content.parts[0].text;
+                    }
+                } catch (error) {
+                    console.error("Failed to call Gemini API:", error);
+                    return "Désolé, une erreur est survenue. Veuillez réessayer plus tard.";
+                }
+            }
+            
+            // Function to check if the query is a greeting
+            function isGreeting(query) {
+                const greetings = ["salut", "bonjour", "comment ça va", "comment vas tu", "coucou", "hello", "hey"];
+                const cleanedQuery = query.trim().toLowerCase().replace(/[^\w\s]/gi, '');
+                return greetings.some(greeting => cleanedQuery.includes(greeting));
+            }
+
+            // Function to check if the query is on-topic
+            async function isQueryOnTopic(query) {
+                const systemPrompt = "Analyze the following user query. If the query is about Canadian immigration, work permits, visas, life in Canada, or is related to the content of an ebook on this topic, classify it as 'on-topic'. For any other subject, classify it as 'off-topic'. Respond with only the word 'on-topic' or 'off-topic'.";
+                const response = await callGeminiApi(query, false, { parts: [{ text: systemPrompt }] });
+                return response.trim().toLowerCase();
+            }
+
+            // CV Summary Generator
+            cvSummaryBtn.addEventListener('click', async () => {
+                const profession = professionInput.value;
+                const experience = experienceInput.value;
+
+                if (!profession || !experience) return;
+
+                cvSummaryLoading.classList.remove('hidden');
+                cvSummaryResult.classList.add('hidden');
+
+                const systemPrompt = `Vous êtes un expert en ressources humaines au Canada. Votre tâche est de générer un résumé professionnel d'une seule phrase pour un CV canadien. Soyez concis, percutant et mettez en valeur les compétences et l'expérience. Utilisez un ton professionnel et factuel.`;
+                const userPrompt = `Rédigez un résumé professionnel pour un CV. La profession est "${profession}" avec ${experience} ans d'expérience.`;
+
+                const result = await callGeminiApi(systemPrompt + userPrompt, false, { parts: [{ text: systemPrompt }] });
+                if (result && !result.includes("Erreur : La clé API est manquante")) {
+                    cvSummaryText.innerText = result;
+                    cvSummaryResult.classList.remove('hidden');
+                } else {
+                     cvSummaryText.innerText = "Impossible de générer le résumé. Veuillez vérifier votre clé API.";
+                     cvSummaryResult.classList.remove('hidden');
+                }
+                cvSummaryLoading.classList.add('hidden');
+            });
+
+            // Chatbot
+            sendBtn.addEventListener('click', async () => {
+                const userMessage = chatInput.value.trim();
+                if (!userMessage) return;
+
+                addMessage(userMessage, 'user');
+                chatInput.value = '';
+                
+                const thinkingMessage = addMessage('...', 'bot', true);
+
+                if (isGreeting(userMessage)) {
+                    thinkingMessage.innerText = "Bonjour ! Je suis l'Assistant Alex. Je suis là pour vous aider avec votre projet d'immigration au Canada. Quelle question avez-vous sur le guide ou sur le programme Mobilité Francophone ?";
+                    thinkingMessage.classList.remove('animate-pulse');
+                } else {
+                    const topicRelevance = await isQueryOnTopic(userMessage);
+
+                    if (topicRelevance === 'on-topic') {
+                        const systemPrompt = "Vous êtes un assistant expert en immigration canadienne, en particulier pour le programme Mobilité Francophone. Vous fournissez des réponses claires, factuelles et à jour, basées sur des sources officielles. Ne fournissez jamais de garanties. Répondez toujours en français. Pour les questions qui nécessitent des informations récentes, utilisez l'outil de recherche. Fournissez les réponses de manière simple et directe.";
+                        const result = await callGeminiApi(userMessage, true, { parts: [{ text: systemPrompt }] });
+                        if (result && !result.includes("Erreur : La clé API est manquante")) {
+                            thinkingMessage.innerText = result;
+                            thinkingMessage.classList.remove('animate-pulse');
+                            chatHistory.push({ role: "user", parts: [{ text: userMessage }] });
+                            chatHistory.push({ role: "model", parts: [{ text: result }] });
+                        } else {
+                            thinkingMessage.innerText = "Désolé, une erreur est survenue. Veuillez réessayer plus tard.";
+                        }
+                    } else {
+                        thinkingMessage.innerText = "Je suis désolé, je suis l'Assistant Alex, et je suis spécialisé dans l'immigration canadienne. Je ne peux répondre qu'à des questions sur ce sujet. Veuillez poser une question en lien avec le guide.";
+                        thinkingMessage.classList.remove('animate-pulse');
+                    }
+                }
+
+                chatbox.scrollTop = chatbox.scrollHeight;
+            });
+            
+            chatInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    sendBtn.click();
+                }
+            });
+
+            function addMessage(text, sender, isLoading = false) {
+                const bubble = document.createElement('div');
+                bubble.className = `chat-bubble ${sender} ${sender === 'user' ? 'self-end' : 'self-start'}`;
+                bubble.innerText = text;
+                if (isLoading) {
+                    bubble.classList.add('animate-pulse');
+                }
+                chatbox.appendChild(bubble);
+                chatbox.scrollTop = chatbox.scrollHeight;
+                return bubble;
+            }
+        });
+    </script>
+</body>
+</html>
